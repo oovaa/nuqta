@@ -1,6 +1,6 @@
-FROM oven/bun:latest as base
+FROM oven/bun:latest AS base
 
-WORKDIR server
+WORKDIR /server
 
 COPY package.json ./
 
@@ -9,7 +9,7 @@ RUN bun install --production
 RUN bun run build
 
 
-FROM base as runner
+FROM base AS runner
 
 COPY --from=base /server/dist /server/dist 
 
