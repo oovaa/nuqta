@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq, inArray } from 'drizzle-orm';
 import { relations, carts, products } from '../schema.js';
@@ -6,13 +6,14 @@ import type { CreateOrderDtoType } from './orders.dto.js';
 
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 type Db = NodePgDatabase<typeof relations>;
+export type Actor = { id: number | string; role: string };
 
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
   constructor(@InjectDrizzle() private readonly db: Db) {}
 
-  async create(data: CreateOrderDtoType): Promise<void> {
+  async create(data: CreateOrderDtoType, actor: Actor): Promise<void> {
     this.logger.log('create order');
     const ids: number[] = (data.productsIds ?? []).map(Number);
     let total = 0;
@@ -24,37 +25,44 @@ export class OrdersService {
       productsIds: ids,
       totalPrice: String(total),
       status: data.status ?? 'active',
-      userId: Number(data.userId),
+      userId: actor.role === 'admin' ? Number(data.userId) : Number(actor.id),
     });
     this.logger.log('create order: done');
   }
 
-  async findAll(): Promise<any[]> {
-    this.logger.log('findAll orders');
-    return this.db.select().from(carts);
-  }
-
-  async findOne(id: number): Promise<any> {
-    this.logger.log(`findOne order: id=${id}`);
+  private async owned(id: number, actor: Actor): Promise<any> {
     const rows = await this.db.select().from(carts).where(eq(carts.id, id)).limit(1);
     if (!rows[0]) throw new NotFoundException();
+    if (rows[0].userId !== Number(actor.id) && actor.role !== 'admin') throw new ForbiddenException();
     return rows[0];
   }
 
-  async updateStatus(id: number, status: 'active' | 'checked_out' | 'abandoned' | 'completed'): Promise<void> {
+  async findAll(actor: Actor): Promise<any[]> {
+    this.logger.log('findAll orders');
+    if (actor.role === 'admin') return this.db.select().from(carts);
+    return this.db.select().from(carts).where(eq(carts.userId, Number(actor.id)));
+  }
+
+  async findOne(id: number, actor: Actor): Promise<any> {
+    this.logger.log(`findOne order: id=${id}`);
+    return this.owned(id, actor);
+  }
+
+  async updateStatus(id: number, status: 'active' | 'checked_out' | 'abandoned' | 'completed', actor: Actor): Promise<void> {
     this.logger.log(`updateStatus order: id=${id} status=${status}`);
+    await this.owned(id, actor);
     const res = await this.db.update(carts).set({ status }).where(eq(carts.id, id)).returning();
     if (!res[0]) throw new NotFoundException();
   }
 
-  async markReceived(id: number): Promise<void> {
+  async markReceived(id: number, actor: Actor): Promise<void> {
     this.logger.log(`markReceived order: id=${id}`);
-    await this.updateStatus(id, 'completed');
+    await this.updateStatus(id, 'completed', actor);
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(id: number, actor: Actor): Promise<void> {
     this.logger.log(`remove order: id=${id}`);
-    const res = await this.db.delete(carts).where(eq(carts.id, id)).returning();
-    if (!res[0]) throw new NotFoundException();
+    await this.owned(id, actor);
+    await this.db.delete(carts).where(eq(carts.id, id));
   }
 }

@@ -2,8 +2,7 @@ import { Controller, Get, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-
-const DIR = '/var/nuqta/images';
+import { mediaDir } from './media.service.js';
 
 @Controller('media')
 export class MediaController {
@@ -16,7 +15,7 @@ export class MediaController {
       res.status(400).end();
       return;
     }
-    const file = path.join(DIR, safe);
+    const file = path.join(mediaDir(), safe);
     if (!fs.existsSync(file)) {
       res.status(404).end();
       return;

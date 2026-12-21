@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
 import { relations, soldLaptops } from '../schema.js';
@@ -7,6 +7,7 @@ import type { CreateSoldLaptopDtoType, UpdateSoldLaptopDtoType } from './sold-la
 
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 type Db = NodePgDatabase<typeof relations>;
+export type Actor = { id: number | string; role: string };
 
 @Injectable()
 export class SoldLaptopsService {
@@ -19,10 +20,17 @@ export class SoldLaptopsService {
     return Number.isNaN(x) ? null : x;
   }
 
-  async create(data: CreateSoldLaptopDtoType, files: { buffer: Buffer; originalname?: string }[] = []): Promise<void> {
+  private async owned(id: number, actor: Actor): Promise<any> {
+    const rows = await this.db.select().from(soldLaptops).where(eq(soldLaptops.id, id)).limit(1);
+    if (!rows[0]) throw new NotFoundException();
+    if (rows[0].userId !== Number(actor.id) && actor.role !== 'admin') throw new ForbiddenException();
+    return rows[0];
+  }
+
+  async create(data: CreateSoldLaptopDtoType, actor: Actor, files: { buffer: Buffer; originalname?: string }[] = []): Promise<void> {
     const images = files.length ? await this.media.saveMany(files) : (data.images ?? []);
     await this.db.insert(soldLaptops).values({
-      userId: Number(data.userId),
+      userId: actor.role !== 'admin' ? Number(actor.id) : Number(data.userId),
       brand: data.brand,
       model: data.model,
       year: this.n(data.year) ?? 0,
@@ -41,17 +49,17 @@ export class SoldLaptopsService {
     });
   }
 
-  async findAll(): Promise<any[]> {
-    return this.db.select().from(soldLaptops);
+  async findAll(actor: Actor): Promise<any[]> {
+    if (actor.role === 'admin') return this.db.select().from(soldLaptops);
+    return this.db.select().from(soldLaptops).where(eq(soldLaptops.userId, Number(actor.id)));
   }
 
-  async findOne(id: number): Promise<any> {
-    const rows = await this.db.select().from(soldLaptops).where(eq(soldLaptops.id, id)).limit(1);
-    if (!rows[0]) throw new NotFoundException();
-    return rows[0];
+  async findOne(id: number, actor: Actor): Promise<any> {
+    return this.owned(id, actor);
   }
 
-  async update(id: number, data: UpdateSoldLaptopDtoType, files: { buffer: Buffer; originalname?: string }[] = []): Promise<void> {
+  async update(id: number, data: UpdateSoldLaptopDtoType, actor: Actor, files: { buffer: Buffer; originalname?: string }[] = []): Promise<void> {
+    await this.owned(id, actor);
     const patch: any = {};
     if (data.price !== undefined) patch.price = String(data.price);
     if (data.status !== undefined) patch.status = data.status;
@@ -63,13 +71,14 @@ export class SoldLaptopsService {
     if (!res[0]) throw new NotFoundException();
   }
 
-  async updateStatus(id: number, status: 'pending' | 'approved' | 'rejected' | 'completed'): Promise<void> {
+  async updateStatus(id: number, status: 'pending' | 'approved' | 'rejected' | 'completed', actor: Actor): Promise<void> {
+    await this.owned(id, actor);
     const res = await this.db.update(soldLaptops).set({ status }).where(eq(soldLaptops.id, id)).returning();
     if (!res[0]) throw new NotFoundException();
   }
 
-  async remove(id: number): Promise<void> {
-    const res = await this.db.delete(soldLaptops).where(eq(soldLaptops.id, id)).returning();
-    if (!res[0]) throw new NotFoundException();
+  async remove(id: number, actor: Actor): Promise<void> {
+    await this.owned(id, actor);
+    await this.db.delete(soldLaptops).where(eq(soldLaptops.id, id));
   }
 }

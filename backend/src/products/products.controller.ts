@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFiles, UseInterceptors, UseGuards, BadRequestException, Logger } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '../common/auth.guard.js';
+import { AdminGuard } from '../common/admin.guard.js';
 import { ProductsService } from './products.service.js';
 import { CreateProductDto, UpdateProductDto, ProductQueryDto } from './products.dto.js';
 import type { CreateProductDtoType, UpdateProductDtoType, ProductQueryDtoType } from './products.dto.js';
@@ -12,7 +13,7 @@ export class ProductsController {
   constructor(private readonly svc: ProductsService) {}
 
   @Post()
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'image', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }]))
   async create(@Body({ schema: CreateProductDto }) body: CreateProductDtoType, @UploadedFiles() files?: any): Promise<{ status: string }> {
     this.logger.log('POST /products');
@@ -71,7 +72,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   @UseInterceptors(FileFieldsInterceptor([{ name: 'image', maxCount: 1 }, { name: 'thumbnail', maxCount: 1 }]))
   async update(@Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdateProductDto }) body: UpdateProductDtoType, @UploadedFiles() files?: any): Promise<any> {
     this.logger.log(`PATCH /products/${id}`);
@@ -98,7 +99,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   async remove(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
     this.logger.log(`DELETE /products/${id}`);
     await this.svc.remove(id);

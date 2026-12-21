@@ -13,6 +13,12 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   constructor(@InjectDrizzle() private readonly db: Db) {}
 
+  private secret(): string {
+    const s = process.env.JWT_SECRET;
+    if (!s) throw new Error('JWT_SECRET is not set');
+    return s;
+  }
+
   private hashPassword(password: string): string {
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -31,7 +37,7 @@ export class AuthService {
       JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + maxAgeSec }),
     ).toString('base64url');
     const sig = crypto
-      .createHmac('sha256', process.env.JWT_SECRET ?? 'dev-secret')
+      .createHmac('sha256', this.secret())
       .update(body)
       .digest('base64url');
     return `${body}.${sig}`;
@@ -88,7 +94,7 @@ export class AuthService {
     const [body, sig] = token.split('.');
     if (!body || !sig) throw new UnauthorizedException();
     const expected = crypto
-      .createHmac('sha256', process.env.JWT_SECRET ?? 'dev-secret')
+      .createHmac('sha256', this.secret())
       .update(body)
       .digest('base64url');
     if (

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
 import { relations, categories } from '../schema.js';
@@ -15,6 +15,8 @@ export class CategoriesService {
   async create(name: string): Promise<void> {
     this.logger.log(`create: name=${name}`);
     if (!name) throw new Error('missing');
+    const existing = await this.db.select().from(categories).where(eq(categories.name, name)).limit(1);
+    if (existing[0]) throw new ConflictException('category already exists');
     await this.db.insert(categories).values({ name });
     this.cache.clearPrefix('categories:');
     this.logger.log('create: done');
@@ -42,6 +44,8 @@ export class CategoriesService {
 
   async update(id: number, name: string): Promise<void> {
     this.logger.log(`update: id=${id} name=${name}`);
+    const existing = await this.db.select().from(categories).where(eq(categories.name, name)).limit(1);
+    if (existing[0] && existing[0].id !== id) throw new ConflictException('category already exists');
     const res = await this.db.update(categories).set({ name }).where(eq(categories.id, id)).returning();
     if (!res[0]) throw new NotFoundException();
     this.cache.clearPrefix('categories:');

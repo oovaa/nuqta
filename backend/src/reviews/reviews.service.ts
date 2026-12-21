@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq, and } from 'drizzle-orm';
 import { relations, reviews, products } from '../schema.js';
@@ -54,9 +54,15 @@ export class ReviewsService {
     return this.db.select().from(reviews).where(eq(reviews.productId, productId));
   }
 
-  async update(id: number, data: { review?: string; rating?: number | null }): Promise<any> {
-    this.logger.log(`update review: id=${id}`);
+  private async owned(id: number, actor: { id: number | string; role: string }): Promise<any> {
     const existing = await this.findOne(id);
+    if (existing.userId !== Number(actor.id) && actor.role !== 'admin') throw new ForbiddenException();
+    return existing;
+  }
+
+  async update(id: number, data: { review?: string; rating?: number | null }, actor: { id: number | string; role: string }): Promise<any> {
+    this.logger.log(`update review: id=${id}`);
+    const existing = await this.owned(id, actor);
     const patch: any = {};
     if (data.review !== undefined) patch.review = data.review;
     if (data.rating !== undefined) {
@@ -70,9 +76,9 @@ export class ReviewsService {
     return rows[0];
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(id: number, actor: { id: number | string; role: string }): Promise<void> {
     this.logger.log(`remove review: id=${id}`);
-    const existing = await this.findOne(id);
+    const existing = await this.owned(id, actor);
     const res = await this.db.delete(reviews).where(eq(reviews.id, id)).returning();
     if (!res[0]) throw new NotFoundException();
     await this.recalcRating(existing.productId);

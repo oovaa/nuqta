@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards, BadRequestException, Logger } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthGuard } from '../common/auth.guard.js';
+import { AuthGuard, type AuthedRequest } from '../common/auth.guard.js';
 import { ReviewsService } from './reviews.service.js';
 import { CreateReviewDto, UpdateReviewDto } from './reviews.dto.js';
 import type { CreateReviewDtoType, UpdateReviewDtoType } from './reviews.dto.js';
@@ -47,20 +47,20 @@ export class ReviewsController {
 
   @Patch(':id')
   @UseGuards(AuthGuard)
-  async update(@Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdateReviewDto }) body: UpdateReviewDtoType): Promise<{ status: string }> {
+  async update(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdateReviewDto }) body: UpdateReviewDtoType): Promise<{ status: string }> {
     this.logger.log(`PATCH /reviews/${id}`);
     await this.svc.update(id, {
       review: body.review,
       rating: body.rating === undefined ? undefined : body.rating,
-    });
+    }, req.user);
     return { status: 'ok' };
   }
 
   @Delete(':id')
   @UseGuards(AuthGuard)
-  async remove(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
+  async remove(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
     this.logger.log(`DELETE /reviews/${id}`);
-    await this.svc.remove(id);
+    await this.svc.remove(id, req.user);
     return { status: 'ok' };
   }
 }

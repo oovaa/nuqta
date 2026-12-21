@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, BadRequestException, Logger } from '@nestjs/common';
-import { AuthGuard } from '../common/auth.guard.js';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards, BadRequestException, Logger } from '@nestjs/common';
+import { AuthGuard, type AuthedRequest } from '../common/auth.guard.js';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto, UpdateOrderStatusDto } from './orders.dto.js';
 import type { CreateOrderDtoType, UpdateOrderStatusDtoType } from './orders.dto.js';
@@ -12,16 +12,16 @@ export class OrdersController {
   constructor(private readonly svc: OrdersService) {}
 
   @Post()
-  async create(@Body({ schema: CreateOrderDto }) body: CreateOrderDtoType): Promise<{ status: string }> {
+  async create(@Req() req: AuthedRequest, @Body({ schema: CreateOrderDto }) body: CreateOrderDtoType): Promise<{ status: string }> {
     this.logger.log('POST /orders');
-    await this.svc.create(body);
+    await this.svc.create(body, req.user);
     return { status: 'ok' };
   }
 
   @Get()
-  async findAll(): Promise<{ orders: any[] }> {
+  async findAll(@Req() req: AuthedRequest): Promise<{ orders: any[] }> {
     this.logger.log('GET /orders');
-    const rows = await this.svc.findAll();
+    const rows = await this.svc.findAll(req.user);
     return {
       orders: rows.map((r) => ({
         id: r.id,
@@ -35,9 +35,9 @@ export class OrdersController {
   }
 
   @Get(':id')
-  async findOne(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ order: any }> {
+  async findOne(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ order: any }> {
     this.logger.log(`GET /orders/${id}`);
-    const r = await this.svc.findOne(id);
+    const r = await this.svc.findOne(id, req.user);
     return {
       order: {
         id: r.id,
@@ -51,23 +51,23 @@ export class OrdersController {
   }
 
   @Patch(':id')
-  async update(@Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdateOrderStatusDto }) body: UpdateOrderStatusDtoType): Promise<{ status: string }> {
+  async update(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdateOrderStatusDto }) body: UpdateOrderStatusDtoType): Promise<{ status: string }> {
     this.logger.log(`PATCH /orders/${id}`);
-    await this.svc.updateStatus(id, body.status);
+    await this.svc.updateStatus(id, body.status, req.user);
     return { status: 'ok' };
   }
 
   @Post(':id/revicved')
-  async received(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
+  async received(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
     this.logger.log(`POST /orders/${id}/revicved`);
-    await this.svc.markReceived(id);
+    await this.svc.markReceived(id, req.user);
     return { status: 'ok' };
   }
 
   @Delete(':id')
-  async remove(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
+  async remove(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
     this.logger.log(`DELETE /orders/${id}`);
-    await this.svc.remove(id);
+    await this.svc.remove(id, req.user);
     return { status: 'ok' };
   }
 }

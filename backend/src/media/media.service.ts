@@ -3,7 +3,8 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 
-const DIR = '/var/nuqta/images';
+// Read lazily: main.ts loads .env after modules are imported.
+export const mediaDir = (): string => process.env.MEDIA_DIR ?? '/var/nuqta/images';
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg', '.avif']);
 const IMAGE_MIMES = new Set([
   'ffd8ff', // jpeg
@@ -29,10 +30,10 @@ export class MediaService {
   async save(file: { buffer: Buffer; originalname?: string }): Promise<string> {
     if (!isImage(file)) throw new BadRequestException('Only image files are allowed');
     this.logger.log(`save file ${file.originalname}`);
-    await fs.mkdir(DIR, { recursive: true });
+    await fs.mkdir(mediaDir(), { recursive: true });
     const ext = path.extname(file.originalname ?? '') || '';
     const name = `${Date.now()}-${crypto.randomUUID()}${ext}`;
-    await fs.writeFile(path.join(DIR, name), file.buffer);
+    await fs.writeFile(path.join(mediaDir(), name), file.buffer);
     return `/media/${name}`;
   }
 

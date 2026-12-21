@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards, BadRequestException, Logger } from '@nestjs/common';
-import { AuthGuard } from '../common/auth.guard.js';
+import { Body, Controller, Get, Param, Post, Req, UseGuards, BadRequestException, Logger } from '@nestjs/common';
+import { AuthGuard, type AuthedRequest } from '../common/auth.guard.js';
 import { PaymentService } from './payment.service.js';
 import { CreatePaymentDto } from './payment.dto.js';
 import type { CreatePaymentDtoType } from './payment.dto.js';
@@ -12,16 +12,16 @@ export class PaymentController {
   constructor(private readonly svc: PaymentService) {}
 
   @Post()
-  async create(@Body({ schema: CreatePaymentDto }) body: CreatePaymentDtoType): Promise<{ status: string }> {
+  async create(@Req() req: AuthedRequest, @Body({ schema: CreatePaymentDto }) body: CreatePaymentDtoType): Promise<{ status: string }> {
     this.logger.log('POST /payment');
-    await this.svc.create(body);
+    await this.svc.create(body, req.user);
     return { status: 'ok' };
   }
 
   @Get()
-  async findAll(): Promise<{ payment: any[] }> {
+  async findAll(@Req() req: AuthedRequest): Promise<{ payment: any[] }> {
     this.logger.log('GET /payment');
-    const rows = await this.svc.findAll();
+    const rows = await this.svc.findAll(req.user);
     return {
       payment: rows.map((r) => ({
         id: r.id,
@@ -36,9 +36,9 @@ export class PaymentController {
   }
 
   @Get(':id')
-  async findOne(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ payment: any }> {
+  async findOne(@Req() req: AuthedRequest, @Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ payment: any }> {
     this.logger.log(`GET /payment/${id}`);
-    const r = await this.svc.findOne(id);
+    const r = await this.svc.findOne(id, req.user);
     return {
       payment: {
         id: r.id,

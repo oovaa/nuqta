@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards, BadRequestException, Logger } from '@nestjs/common';
 import { AuthGuard } from '../common/auth.guard.js';
+import { AdminGuard } from '../common/admin.guard.js';
 import { PartsService } from './parts.service.js';
 import { CreatePartDto, UpdatePartDto } from './parts.dto.js';
 import type { CreatePartDtoType, UpdatePartDtoType } from './parts.dto.js';
@@ -10,7 +11,7 @@ export class PartsController {
   constructor(private readonly svc: PartsService) {}
 
   @Post()
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   async create(@Body({ schema: CreatePartDto }) body: CreatePartDtoType): Promise<{ status: string }> {
     if (!body.name || !body.type || body.price === undefined) throw new BadRequestException();
     await this.svc.create(body);
@@ -30,14 +31,14 @@ export class PartsController {
   }
 
   @Patch(':id')
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   async update(@Param('id', { schema: z.coerce.number().int() }) id: number, @Body({ schema: UpdatePartDto }) body: UpdatePartDtoType): Promise<{ status: string }> {
     await this.svc.update(id, body);
     return { status: 'ok' };
   }
 
   @Delete(':id')
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, AdminGuard)
   async remove(@Param('id', { schema: z.coerce.number().int() }) id: number): Promise<{ status: string }> {
     await this.svc.remove(id);
     return { status: 'ok' };

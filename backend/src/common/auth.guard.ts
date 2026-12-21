@@ -39,7 +39,8 @@ export class AuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     const cookies = (req as any).cookies ?? parseCookies(req.headers.cookie);
-    const secret = process.env.JWT_SECRET ?? 'dev-secret';
+    const secret = process.env.JWT_SECRET;
+    if (!secret) throw new Error('JWT_SECRET is not set');
     const payload = cookies.access_token ? verifyToken(cookies.access_token, secret) : null;
     if (!payload) throw new UnauthorizedException();
     (req as any).user = { id: payload.sub, role: payload.role };

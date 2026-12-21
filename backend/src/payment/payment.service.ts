@@ -1,21 +1,35 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
-import { relations, payments, cashPayments, bankPayments, cardPayments } from '../schema.js';
+import { relations, payments, cashPayments, bankPayments, cardPayments, carts, shippings } from '../schema.js';
 import type { CreatePaymentDtoType } from './payment.dto.js';
 
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 type Db = NodePgDatabase<typeof relations>;
+export type Actor = { id: number | string; role: string };
 
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
   constructor(@InjectDrizzle() private readonly db: Db) {}
 
-  async create(data: CreatePaymentDtoType): Promise<void> {
+  private async owned(id: number, actor: Actor): Promise<any> {
+    const rows = await this.db.select().from(payments).where(eq(payments.id, id)).limit(1);
+    if (!rows[0]) throw new NotFoundException();
+    if (rows[0].userId !== Number(actor.id) && actor.role !== 'admin') throw new ForbiddenException();
+    return rows[0];
+  }
+
+  async create(data: CreatePaymentDtoType, actor: Actor): Promise<void> {
     this.logger.log('create payment');
+    const cart = await this.db.select().from(carts).where(eq(carts.id, Number(data.orderId))).limit(1);
+    if (!cart[0]) throw new NotFoundException();
+    const ship = await this.db.select().from(shippings).where(eq(shippings.id, Number(data.shippingId))).limit(1);
+    if (!ship[0]) throw new NotFoundException();
+    if (actor.role !== 'admin' && (cart[0].userId !== Number(actor.id) || ship[0].userId !== Number(actor.id)))
+      throw new ForbiddenException();
     const rows = await this.db.insert(payments).values({
-      userId: Number(data.userId),
+      userId: actor.role === 'admin' ? Number(data.userId) : Number(actor.id),
       cartId: Number(data.orderId),
       shippingId: Number(data.shippingId),
       amount: String(data.amount),
@@ -43,9 +57,11 @@ export class PaymentService {
     return 'cash';
   }
 
-  async findAll(): Promise<any[]> {
+  async findAll(actor: Actor): Promise<any[]> {
     this.logger.log('findAll payments');
-    const rows = await this.db.select().from(payments);
+    const rows = actor.role === 'admin'
+      ? await this.db.select().from(payments)
+      : await this.db.select().from(payments).where(eq(payments.userId, Number(actor.id)));
     const out = [];
     for (const p of rows) {
       out.push({ ...p, method: await this.detectMethod(p.id) });
@@ -53,11 +69,9 @@ export class PaymentService {
     return out;
   }
 
-  async findOne(id: number): Promise<any> {
+  async findOne(id: number, actor: Actor): Promise<any> {
     this.logger.log(`findOne payment: id=${id}`);
-    const rows = await this.db.select().from(payments).where(eq(payments.id, id)).limit(1);
-    if (!rows[0]) throw new NotFoundException();
-    const p = rows[0];
+    const p = await this.owned(id, actor);
     return { ...p, method: await this.detectMethod(id) };
   }
 }
