@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { readFileSync } from 'node:fs';
 import cookieParser from 'cookie-parser';
-import { StandardSchemaValidationPipe } from '@nestjs/common';
+import { Logger, StandardSchemaValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module.js';
 
 try {
@@ -20,6 +20,7 @@ try {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const logger = new Logger('main');
   app.use(cookieParser());
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173')
@@ -34,6 +35,8 @@ async function bootstrap() {
     credentials: true,
   });
   app.setGlobalPrefix('api/v1');
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3000, () =>
+    logger.log(`the app is up at ${process.env.PORT ?? 3000}`),
+  );
 }
 await bootstrap();
