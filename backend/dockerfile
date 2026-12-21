@@ -1,0 +1,20 @@
+FROM oven/bun:latest as base
+
+WORKDIR server
+
+COPY package.json ./
+
+RUN bun install --production
+
+RUN bun run build
+
+
+FROM base as runner
+
+COPY --from=base /server/dist /server/dist 
+
+EXPOSE 4000 
+
+CMD [ "bun", "/server/dist/main" ]
+
+
