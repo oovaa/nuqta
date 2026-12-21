@@ -13,7 +13,13 @@ RUN bun run build
 
 FROM base AS runner
 
-COPY --from=base /server/dist /server/dist 
+WORKDIR /server
+
+COPY package.json .
+
+COPY --from=base /server/dist ./dist 
+
+RUN bun install --production
 
 EXPOSE 4000 
 
