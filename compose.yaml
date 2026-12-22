@@ -18,3 +18,5 @@ services:
     environment:
       DATABASE_URL: postgresql://admin:123@db/nuqta
       JWT_SECRET: "secret"
+volumes:
+  - pgdata
