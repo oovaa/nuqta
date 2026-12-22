@@ -127,11 +127,16 @@ export class AuthService {
     this.logger.log('changePassword: done');
   }
 
-  async resetPassword(email: string, oldPassword: string, newPassword: string): Promise<void> {
+  async resetPassword(email: string, newPassword: string): Promise<void> {
     this.logger.log(`resetPassword: email=${email}`);
+    if (newPassword.length < 6) throw new BadRequestException();
     const user = await this.db.query.users.findFirst({ where: { email: email } });
     if (!user) throw new UnauthorizedException();
-    await this.changePassword(user.id, oldPassword, newPassword);
+    await this.db
+      .update(users)
+      .set({ password: this.hashPassword(newPassword) })
+      .where(eq(users.id, user.id));
+    this.logger.log('resetPassword: done');
   }
 
   async getMe(userId: number): Promise<any> {

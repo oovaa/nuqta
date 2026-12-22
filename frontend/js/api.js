@@ -134,8 +134,8 @@ const api = {
     logout: () => request('/auth/logout', { method: 'POST' }),
     changePassword: (oldPassword, newPassword) =>
       request('/auth/change-password', { method: 'POST', body: { oldPassword, newPassword } }),
-    resetPassword: (email, oldPassword, newPassword) =>
-      request('/auth/reset-password', { method: 'POST', body: { email, oldPassword, newPassword } }),
+    resetPassword: (email, newPassword) =>
+      request('/auth/reset-password', { method: 'POST', body: { email, newPassword } }),
   },
 
   // ================= 2. Categories =================

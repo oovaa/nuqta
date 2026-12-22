@@ -228,9 +228,9 @@ async function main(): Promise<void> {
     const badRole = await api(`/users/role/${victimId}`, { method: 'PATCH', session: admin, body: { role: 'root' } });
     check('PATCH /users/role/:id invalid role -> 400', badRole.status === 400, `got ${badRole.status}`);
 
-    const resetCust = await api('/auth/reset-password', { method: 'POST', session: cust, body: { email: `${RUN}-victim@example.test`, oldPassword: 'secret123', newPassword: 'reset123' } });
+    const resetCust = await api('/auth/reset-password', { method: 'POST', session: cust, body: { email: `${RUN}-victim@example.test`, newPassword: 'reset123' } });
     check('POST /auth/reset-password customer -> 403', resetCust.status === 403, `got ${resetCust.status}`);
-    const resetAdmin = await api('/auth/reset-password', { method: 'POST', session: admin, body: { email: `${RUN}-victim@example.test`, oldPassword: 'secret123', newPassword: 'reset123' } });
+    const resetAdmin = await api('/auth/reset-password', { method: 'POST', session: admin, body: { email: `${RUN}-victim@example.test`, newPassword: 'reset123' } });
     check('POST /auth/reset-password admin', resetAdmin.status < 300, `got ${resetAdmin.status}`);
     const victimLogin = await api('/auth/login', { method: 'POST', body: { email: `${RUN}-victim@example.test`, password: 'reset123' } });
     check('victim login with reset password', victimLogin.status < 300, `got ${victimLogin.status}`);

@@ -76,7 +76,7 @@ export class AuthController {
     @Body({ schema: ResetPasswordDto }) body: ResetPasswordDtoType,
   ): Promise<{ status: string }> {
     this.logger.log('POST /auth/reset-password');
-    await this.auth.resetPassword(body.email, body.oldPassword, body.newPassword);
+    await this.auth.resetPassword(body.email, body.newPassword);
     this.logger.log('reset-password: success');
     return { status: 'ok' };
   }

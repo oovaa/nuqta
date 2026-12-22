@@ -782,16 +782,15 @@ function closeResetPasswordForm() {
 async function handleAdminResetPassword(event) {
   event.preventDefault();
   const email = document.getElementById('reset-email').value;
-  const adminPw = document.getElementById('admin-current-pw').value;
   const newPw = document.getElementById('new-user-pw').value;
 
   try {
-    await api.auth.resetPassword(email, adminPw, newPw);
+    await api.auth.resetPassword(email, newPw);
     showToast('User password successfully reset!');
     closeResetPasswordForm();
     document.getElementById('reset-password-form').reset();
   } catch (err) {
-    showToast(err.message || 'Password reset failed. Verify admin password.');
+    showToast(err.message || 'Password reset failed.');
   }
 }
 

@@ -85,7 +85,7 @@ Endpoints:
 - `POST /api/v1/auth/logout` (clears cookies)
 - `GET  /api/v1/auth/me` (requires `access_token`)
 - `POST /api/v1/auth/change-password` (authed) `{ oldPassword, newPassword }`
-- `POST /api/v1/auth/reset-password` `{ email, oldPassword, newPassword }`
+- `POST /api/v1/auth/reset-password` `{ email, newPassword }`
 
 Frontend must send credentials (`withCredentials: true` / `credentials: 'include'`) and use the same origin or the configured `FRONTEND_URL`.
 
