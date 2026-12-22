@@ -14,8 +14,7 @@ function getUrlParam(name) {
   return params.get(name);
 }
 
-// Returns the address only if it stays on this site, so a crafted ?next= cannot run a script
-// or send the user to another website.
+// Only allow links inside our own site
 function getSafeNextUrl(next) {
   if (!next) return null;
   try {
@@ -34,6 +33,12 @@ function showToast(text) {
   setTimeout(() => {
     toast.classList.remove('show');
   }, 2800);
+}
+
+// 4.2 -> ★★★★☆
+function getStars(rating) {
+  const count = Math.round(Number(rating) || 0);
+  return '★'.repeat(count) + '☆'.repeat(5 - count);
 }
 
 function setError(fieldId, message) {
@@ -83,6 +88,13 @@ async function updateCartCount() {
   } catch {
     badge.textContent = '(0)';
   }
+}
+
+// The backend also returns the open cart (status "active"), which is not an order yet
+async function getPlacedOrders() {
+  const res = await api.orders.getAll();
+  const orders = res.orders || res || [];
+  return orders.filter((order) => order.status !== 'active');
 }
 
 // Synchronize header navigation across all pages

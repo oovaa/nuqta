@@ -23,43 +23,40 @@ const MEDIA_BASE = (function () {
   return 'http://localhost:3000/api/v1/media';
 })();
 
-// The access token lasts 15 minutes and the refresh token 7 days. Both cookies are httpOnly,
-// so this flag is how the page knows a refresh is worth trying (guests never send one).
+// The login cookie lasts 15 minutes. When it ends we ask the backend for a new one.
+// This flag tells us that the user has logged in before.
 const SESSION_FLAG = 'nuqta_has_session';
 
-function setSessionFlag(on) {
-  try {
-    if (on) localStorage.setItem(SESSION_FLAG, '1');
-    else localStorage.removeItem(SESSION_FLAG);
-  } catch {
-    // storage is blocked: the user just logs in again when the access token expires
+function setSessionFlag(isLoggedIn) {
+  if (isLoggedIn) {
+    localStorage.setItem(SESSION_FLAG, '1');
+  } else {
+    localStorage.removeItem(SESSION_FLAG);
   }
 }
 
 function hasSessionFlag() {
+  return localStorage.getItem(SESSION_FLAG) === '1';
+}
+
+let refreshPromise = null;
+
+async function sendRefresh() {
   try {
-    return localStorage.getItem(SESSION_FLAG) === '1';
+    const res = await fetch(`${API_BASE}/auth/refresh`, { credentials: 'include' });
+    if (res.status === 401) setSessionFlag(false);
+    return res.ok;
   } catch {
     return false;
   }
 }
 
-let refreshInFlight = null;
-
-// Requests that fail together share one refresh call.
-function refreshSession() {
-  if (!refreshInFlight) {
-    refreshInFlight = fetch(`${API_BASE}/auth/refresh`, { credentials: 'include' })
-      .then((res) => {
-        if (res.status === 401) setSessionFlag(false);
-        return res.ok;
-      })
-      .catch(() => false)
-      .finally(() => {
-        refreshInFlight = null;
-      });
-  }
-  return refreshInFlight;
+// If many requests fail together, they all wait for the same refresh
+async function refreshSession() {
+  if (!refreshPromise) refreshPromise = sendRefresh();
+  const isOk = await refreshPromise;
+  refreshPromise = null;
+  return isOk;
 }
 
 const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
@@ -86,8 +83,9 @@ async function request(endpoint, options = {}) {
 
   try {
     let res = await fetch(url, config);
-    if (res.status === 401 && !NO_REFRESH.includes(endpoint) && hasSessionFlag() && (await refreshSession())) {
-      res = await fetch(url, config);
+    if (res.status === 401 && hasSessionFlag() && !NO_REFRESH.includes(endpoint)) {
+      const isRefreshed = await refreshSession();
+      if (isRefreshed) res = await fetch(url, config);
     }
     const contentType = res.headers.get('content-type') || '';
     let data = null;

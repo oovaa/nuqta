@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
+          // The backend accepts login from this address only, so preview needs it too
+          headers: { origin: 'http://localhost:5173' },
         },
       },
     },

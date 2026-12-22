@@ -229,6 +229,32 @@ async function handleShippingForm(event) {
 
 /* ================= Part 3: payment.html ================= */
 
+// Rows of product names and prices for one order
+async function getOrderItemsHtml(productsIds) {
+  const res = await api.products.getAll();
+  const products = res.products || res || [];
+
+  let html = '';
+  for (const product of products) {
+    const quantity = productsIds.filter((id) => id === product.id).length;
+    if (quantity > 0) {
+      html += `
+        <div class="summary-row">
+          <span>${escapeHTML(product.name)} &times; ${quantity}</span>
+          <span>${formatPrice(product.price * quantity)}</span>
+        </div>
+      `;
+    }
+  }
+  return html;
+}
+
+async function getOrderPayment(orderId) {
+  const res = await api.payment.getAll();
+  const payments = res.payment || res || [];
+  return payments.find((p) => p.orderId === orderId);
+}
+
 let activeOrderId = null;
 let activeOrderTotal = 0;
 
@@ -238,7 +264,13 @@ async function startPaymentPage() {
 
   activeOrderId = Number(getUrlParam('orderId') || sessionStorage.getItem('nuqta_active_order_id'));
 
-  if (!user || !activeOrderId) {
+  if (!user) {
+    const nextPage = encodeURIComponent('payment.html' + window.location.search);
+    window.location.href = 'login.html?next=' + nextPage;
+    return;
+  }
+
+  if (!activeOrderId) {
     document.getElementById('payment-area').hidden = true;
     document.getElementById('no-order').hidden = false;
     return;
@@ -248,6 +280,12 @@ async function startPaymentPage() {
     const orderRes = await api.orders.getById(activeOrderId);
     const order = orderRes.order || orderRes;
 
+    const payment = await getOrderPayment(activeOrderId);
+    if (payment) {
+      showPaymentDone(payment.method);
+      return;
+    }
+
     document.getElementById('payment-area').hidden = false;
     document.getElementById('no-order').hidden = true;
 
@@ -256,9 +294,7 @@ async function startPaymentPage() {
 
     const itemsContainer = document.getElementById('payment-items');
     if (itemsContainer) {
-      itemsContainer.innerHTML = (order.productsIds || [])
-        .map((id) => `<div class="summary-row"><span>Product #${id}</span><span>—</span></div>`)
-        .join('');
+      itemsContainer.innerHTML = await getOrderItemsHtml(order.productsIds || []);
     }
 
     const subtotal = Number(order.totalPrice) || 0;
@@ -287,26 +323,43 @@ function getPaymentMethod() {
 
 function showPaymentMethod() {
   const method = getPaymentMethod();
-  const cardNote = document.querySelector('.card-note');
-  const bankNote = document.querySelector('.bank-note');
-  const codNote = document.querySelector('.cod-note');
   const payBtn = document.getElementById('pay-success');
 
-  if (cardNote) cardNote.style.display = method === 'card' ? 'block' : 'none';
-  if (bankNote) bankNote.style.display = method === 'bank_transfer' ? 'block' : 'none';
-  if (codNote) codNote.style.display = method === 'cash_on_delivery' ? 'block' : 'none';
+  if (method === 'card') payBtn.textContent = 'Pay with Card';
+  if (method === 'bank_transfer') payBtn.textContent = 'Confirm bank transfer';
+  if (method === 'cash_on_delivery') payBtn.textContent = 'Place order';
+}
 
-  if (payBtn) {
-    const payLabel = payBtn.querySelector('.pay-label-pay');
-    const cashLabel = payBtn.querySelector('.pay-label-cash');
-    if (method === 'cash_on_delivery') {
-      if (payLabel) payLabel.style.display = 'none';
-      if (cashLabel) cashLabel.style.display = 'inline';
-    } else {
-      if (payLabel) payLabel.style.display = 'inline';
-      if (cashLabel) cashLabel.style.display = 'none';
-    }
+function showPaymentDone(method) {
+  let statusText = 'Pay in cash on delivery';
+  if (method === 'card') statusText = 'Card payment sent';
+  if (method === 'bank') statusText = 'Waiting for your bank transfer';
+
+  document.getElementById('payment-area').hidden = true;
+  document.getElementById('payment-success').hidden = false;
+  document.getElementById('success-order').textContent = `Order #${activeOrderId} · ${statusText}`;
+  document.getElementById('track-link').href = `track.html?order=${activeOrderId}`;
+}
+
+function checkCardForm(cardNumber, expiry, cvv) {
+  setError('card-number', '');
+  setError('card-expiry', '');
+  setError('card-cvv', '');
+
+  let formIsOk = true;
+  if (!/^[0-9]{16}$/.test(cardNumber)) {
+    setError('card-number', 'Enter the 16 digits of the card.');
+    formIsOk = false;
   }
+  if (!/^(0[1-9]|1[0-2])\/[0-9]{2}$/.test(expiry)) {
+    setError('card-expiry', 'Use the form MM/YY.');
+    formIsOk = false;
+  }
+  if (!/^[0-9]{3}$/.test(cvv)) {
+    setError('card-cvv', 'Enter 3 digits.');
+    formIsOk = false;
+  }
+  return formIsOk;
 }
 
 async function handlePaymentForm(event) {
@@ -318,6 +371,14 @@ async function handlePaymentForm(event) {
   let backendMethod = 'cash';
   if (methodVal === 'card') backendMethod = 'card';
   if (methodVal === 'bank_transfer') backendMethod = 'bank';
+
+  const cardNumber = document.getElementById('card-number').value.replaceAll(' ', '');
+  const expiry = document.getElementById('card-expiry').value.trim();
+  const cvv = document.getElementById('card-cvv').value.trim();
+  if (backendMethod === 'card' && !checkCardForm(cardNumber, expiry, cvv)) return;
+
+  const payBtn = document.getElementById('pay-success');
+  payBtn.disabled = true;
 
   try {
     // Locate shipping record for this order
@@ -331,21 +392,18 @@ async function handlePaymentForm(event) {
       shippingId: myShip.id,
       amount: activeOrderTotal,
       method: backendMethod,
-      cardNumber: backendMethod === 'card' ? '4111111111111111' : undefined,
+      // Never send the full card number or the CVV, the last 4 digits are enough
+      cardNumber: backendMethod === 'card' ? '**** ' + cardNumber.slice(-4) : undefined,
       bankAccountNumber: backendMethod === 'bank' ? 'NUQTA-BANK-2026' : undefined,
     });
 
     // Refresh cart badge
     await updateCartCount();
 
-    // Show success view
-    document.getElementById('payment-area').hidden = true;
-    const successBox = document.getElementById('payment-success');
-    successBox.hidden = false;
-    document.getElementById('success-order').textContent = `Order #${activeOrderId} · Status: Paid`;
-    document.getElementById('track-link').href = `track.html?order=${activeOrderId}`;
+    showPaymentDone(backendMethod);
   } catch (err) {
     showToast(err.message || 'Payment processing failed');
+    payBtn.disabled = false;
   }
 }
 
@@ -356,6 +414,8 @@ async function startTrackPage() {
   const user = await getLoggedInUser();
 
   if (!user) {
+    const nextPage = encodeURIComponent('track.html' + window.location.search);
+    document.getElementById('track-login-link').href = 'login.html?next=' + nextPage;
     document.getElementById('track-login-needed').hidden = false;
     document.getElementById('track-content').hidden = true;
     return;
@@ -379,48 +439,56 @@ async function startTrackPage() {
     const ships = shippingListRes.shippings || shippingListRes || [];
     const shipping = ships.find((s) => s.orderId === orderId || s.cartId === orderId);
 
-    renderTrackTimeline(order, shipping);
+    const payment = await getOrderPayment(orderId);
+    const itemsHtml = await getOrderItemsHtml(order.productsIds || []);
+
+    renderTrackTimeline(order, shipping, payment, itemsHtml);
   } catch (err) {
     console.error('Tracking fetch error:', err);
     box.innerHTML = '<p class="empty-state">Order not found or unauthorized.</p>';
   }
 }
 
-function renderTrackTimeline(order, shipping) {
+function renderTrackTimeline(order, shipping, payment, itemsHtml) {
   const box = document.getElementById('track-box');
   if (!box) return;
 
-  const isCompleted = order.status === 'completed';
-  const isCheckedOut = order.status === 'checked_out' || isCompleted;
+  const isDelivered = order.status === 'completed';
+  const isShipped = isDelivered || (shipping && (shipping.status === 'approved' || shipping.status === 'completed'));
+  const isConfirmed = isShipped || payment;
+
+  let action = `<button type="button" class="btn btn-primary" style="margin-top:20px" onclick="handleCustomerMarkReceived(${order.id})">Mark as Received &amp; Completed</button>`;
+  if (!payment) {
+    action = `<a class="btn btn-primary" style="margin-top:20px" href="payment.html?orderId=${order.id}">Continue to payment</a>`;
+  }
+  if (isDelivered) {
+    action = '<p style="color:#16a34a; font-size:24px; margin-top:20px;">✓ Package delivered and verified.</p>';
+  }
 
   box.innerHTML = `
-    <p class="track-status">Order #${order.id} &middot; Status: <strong>${escapeHTML(order.status)}</strong></p>
+    <p class="track-status">Order #${order.id} &middot; Status: <strong>${escapeHTML(order.status.replace('_', ' '))}</strong></p>
     <ol class="timeline">
-      <li class="done"><span class="dot">✓</span><strong>Order placed</strong><small>${new Date().toISOString().slice(0, 10)}</small></li>
-      <li class="${isCheckedOut ? 'done' : ''}"><span class="dot">${isCheckedOut ? '✓' : '2'}</span><strong>Confirmed &amp; Paid</strong></li>
-      <li class="${isCompleted ? 'done' : ''}"><span class="dot">${isCompleted ? '✓' : '3'}</span><strong>Shipped</strong></li>
-      <li class="${isCompleted ? 'done' : ''}"><span class="dot">${isCompleted ? '✓' : '4'}</span><strong>Delivered</strong></li>
+      <li class="done"><span class="dot">✓</span><strong>Order placed</strong><small>${String(order.created_at || '').slice(0, 10)}</small></li>
+      <li class="${isConfirmed ? 'done' : ''}"><span class="dot">${isConfirmed ? '✓' : '2'}</span><strong>Confirmed</strong></li>
+      <li class="${isShipped ? 'done' : ''}"><span class="dot">${isShipped ? '✓' : '3'}</span><strong>Shipped</strong></li>
+      <li class="${isDelivered ? 'done' : ''}"><span class="dot">${isDelivered ? '✓' : '4'}</span><strong>Delivered</strong></li>
     </ol>
 
     <div class="two-columns" style="margin-top:50px">
       <div class="panel">
         <h2>Delivery Destination</h2>
         <p class="track-text">
-          <strong>Recipient:</strong> ${escapeHTML(shipping ? shipping.address : 'Registered Address')}<br>
-          <strong>City:</strong> ${escapeHTML(shipping ? shipping.city : 'Khartoum')}<br>
+          <strong>Address:</strong> ${escapeHTML(shipping ? shipping.address : '—')}<br>
+          <strong>City:</strong> ${escapeHTML(shipping ? shipping.city : '—')}<br>
           <strong>Phone:</strong> ${escapeHTML(shipping ? shipping.phone : '—')}<br>
           <strong>Delivery Fee:</strong> ${formatPrice(shipping ? shipping.price : FLAT_SHIPPING)}
         </p>
-        ${
-          !isCompleted
-            ? `<button type="button" class="btn btn-primary" style="margin-top:20px" onclick="handleCustomerMarkReceived(${order.id})">Mark as Received &amp; Completed</button>`
-            : '<p style="color:#16a34a; font-size:24px; margin-top:20px;">✓ Package delivered and verified.</p>'
-        }
+        ${action}
       </div>
 
-      <div class="panel summary" style="margin-top:0">
+      <div class="panel summary">
         <h2>Order Overview</h2>
-        <div class="summary-row"><span>Products Included</span><span>${(order.productsIds || []).length} items</span></div>
+        <div class="summary-items">${itemsHtml}</div>
         <div class="summary-row"><span>Shipping</span><span>${formatPrice(FLAT_SHIPPING)}</span></div>
         <div class="summary-row total"><span>Total</span><span>${formatPrice((Number(order.totalPrice) || 0) + FLAT_SHIPPING)}</span></div>
       </div>

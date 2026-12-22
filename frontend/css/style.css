@@ -268,7 +268,7 @@ main {
 
 .chip-row {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 20px;
 }
 
@@ -321,6 +321,12 @@ main {
 .pill-active {
   background: var(--blue);
   color: var(--white);
+}
+
+.no-reviews {
+  color: #666;
+  font-size: 22px;
+  line-height: 50px;
 }
 
 .stars {
@@ -686,8 +692,8 @@ main {
 
 .two-columns {
   display: grid;
-  grid-template-columns: 870px 870px;
-  justify-content: space-between;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 44px;
   align-items: start;
   padding: 0 5px;
 }
@@ -701,6 +707,10 @@ main {
 
 .panel + .panel {
   margin-top: 38px;
+}
+
+.two-columns > .panel {
+  margin-top: 0;
 }
 
 .cart-item {
@@ -890,6 +900,10 @@ main {
   background: var(--blue);
 }
 
+body:has(.auth-page) {
+  background: var(--blue);
+}
+
 .auth-header {
   height: 67px;
   padding: 15px 23px;
@@ -1037,14 +1051,22 @@ main {
   font-size: 22px;
 }
 
-.status-Paid {
+.status-completed,
+.status-approved {
   background: #dcfce7;
   color: #166534;
 }
 
-.status-Pending {
+.status-pending,
+.status-checked_out {
   background: #fef3c7;
   color: #92400e;
+}
+
+.status-rejected,
+.status-abandoned {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .account-info p {
@@ -1305,14 +1327,14 @@ main {
 
 /* Order status drop-down */
 .status-select {
-  width: 142px;
+  width: auto;
   height: 55px;
   padding: 0 16px;
   border: 1px solid #e5e5e5;
   border-radius: 6px;
   background: var(--white);
   font-family: Inter, "Segoe UI", Arial, sans-serif;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -1339,6 +1361,7 @@ main {
 }
 
 .upload-box {
+  position: relative;
   display: flex !important;
   flex-direction: column;
   align-items: center;
@@ -1629,9 +1652,8 @@ a.link-button {
   display: block;
 }
 
-/* Payment page: show the note of the chosen method, and "Place order" for cash on delivery */
-.method-note,
-.pay-label-cash {
+/* Payment page: show only the part of the chosen method */
+.method-note {
   display: none;
 }
 
@@ -1639,14 +1661,6 @@ a.link-button {
 #payment-area:has(input[value="bank_transfer"]:checked) .bank-note,
 #payment-area:has(input[value="cash_on_delivery"]:checked) .cod-note {
   display: block;
-}
-
-#payment-area:has(input[value="cash_on_delivery"]:checked) .pay-label-cash {
-  display: inline;
-}
-
-#payment-area:has(input[value="cash_on_delivery"]:checked) .pay-label-pay {
-  display: none;
 }
 
 /* Admin tables: "Edit" is a link, "Delete" is a small form. They look like the old text buttons. */
@@ -1694,13 +1708,15 @@ a.close-button {
   text-decoration: none;
 }
 
+/* The browser's file button is hidden, a click on the box opens it */
 .upload-box input {
-  max-width: 100%;
-  height: auto;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: 13px;
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.upload-box:focus-within {
+  border-color: var(--blue);
 }
 
 /* "Edit user" form: hidden until the address ends with #user-form
@@ -1766,11 +1782,6 @@ a.close-button {
     flex: none;
     width: 100%;
     height: auto;
-  }
-
-  .chip-row {
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
 
   .featured-grid,
@@ -1888,8 +1899,11 @@ a.close-button {
     font-size: 26px;
   }
 
-  .nav-links a {
+  .nav-links a,
+  .nav-links a.active {
+    padding: 0 16px;
     font-size: 28px;
+    white-space: nowrap;
   }
 
   .featured-grid,

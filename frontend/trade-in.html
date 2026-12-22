@@ -45,11 +45,11 @@
           <div class="two-columns" style="gap: 20px; margin-bottom: 16px;">
             <div class="form-field">
               <label for="ti-brand">Brand</label>
-              <input id="ti-brand" type="text" placeholder="e.g. Apple, Dell, Lenovo" required>
+              <input id="ti-brand" type="text" placeholder="e.g. Dell, Lenovo" required>
             </div>
             <div class="form-field">
               <label for="ti-model">Model Name</label>
-              <input id="ti-model" type="text" placeholder="e.g. MacBook Pro 16, XPS 15" required>
+              <input id="ti-model" type="text" placeholder="e.g. XPS 15" required>
             </div>
           </div>
 
@@ -67,11 +67,11 @@
           <div class="two-columns" style="gap: 20px; margin-bottom: 16px;">
             <div class="form-field">
               <label for="ti-cpu">Processor (CPU)</label>
-              <input id="ti-cpu" type="text" placeholder="e.g. M3 Pro, Intel Core i9" required>
+              <input id="ti-cpu" type="text" placeholder="e.g. Intel Core i9" required>
             </div>
             <div class="form-field">
               <label for="ti-gpu">Graphics (GPU - optional)</label>
-              <input id="ti-gpu" type="text" placeholder="e.g. RTX 4070, Apple 18-core">
+              <input id="ti-gpu" type="text" placeholder="e.g. RTX 4070">
             </div>
           </div>
 
@@ -90,8 +90,8 @@
             <div class="form-field">
               <label for="ti-rom-type">Storage Type</label>
               <select id="ti-rom-type" required>
-                <option value="ssd" selected>SSD (Solid State Drive)</option>
-                <option value="hdd">HDD (Hard Disk Drive)</option>
+                <option value="ssd" selected>SSD</option>
+                <option value="hdd">HDD</option>
               </select>
             </div>
             <div class="form-field">
@@ -106,7 +106,7 @@
               <input id="ti-battery" type="number" min="1" max="100" placeholder="e.g. 88">
             </div>
             <div class="form-field">
-              <label for="ti-cycles">Battery Charge Cycles (optional)</label>
+              <label for="ti-cycles">Charge Cycles (optional)</label>
               <input id="ti-cycles" type="number" min="0" placeholder="e.g. 140">
             </div>
           </div>
@@ -167,6 +167,7 @@
       }
       document.getElementById('trade-in-login-needed').hidden = true;
       document.getElementById('trade-in-content').hidden = false;
+      document.getElementById('ti-year').max = new Date().getFullYear();
 
       // Load parts pricing benchmark
       try {
@@ -185,6 +186,7 @@
         }
       } catch (e) {
         console.error('Parts benchmark error:', e);
+        document.getElementById('benchmark-parts-list').innerHTML = '<p>Standard market rates apply.</p>';
       }
     }
 

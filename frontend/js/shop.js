@@ -38,7 +38,7 @@ function renderCategoryChips() {
   let html = `<a class="chip ${selectedCategory === '' ? 'active' : ''}" href="#" onclick="chooseCategoryChip('', event)">All</a>`;
   for (const cat of allCategories) {
     const isActive = selectedCategory.toLowerCase() === cat.name.toLowerCase();
-    html += `<a class="chip ${isActive ? 'active' : ''}" href="#" onclick="chooseCategoryChip('${escapeHTML(cat.name)}', event)">${escapeHTML(cat.name)}</a>`;
+    html += `<a class="chip ${isActive ? 'active' : ''}" href="#" data-name="${escapeHTML(cat.name)}" onclick="chooseCategoryChip(this.dataset.name, event)">${escapeHTML(cat.name)}</a>`;
   }
   container.innerHTML = html;
 }
@@ -127,8 +127,10 @@ function showProducts() {
     grid.innerHTML = toShow
       .map((p) => {
         const img = api.mediaUrl(p.imageUrl || p.thumbnailImageUrl);
-        const rating = Number(p.avgRating) || 5;
-        const stars = '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
+        const rating = Number(p.avgRating) || 0;
+        const ratingHtml = rating > 0
+          ? `<p class="stars" aria-label="Rated ${rating} out of 5"><span>${getStars(rating)}</span></p>`
+          : '<p class="no-reviews">No reviews yet</p>';
         const badge = p.company || (p.year ? String(p.year) : 'NUQTA');
 
         return `
@@ -137,7 +139,7 @@ function showProducts() {
             <span class="badge">${escapeHTML(badge)}</span>
             <h3 class="card-title"><a href="product.html?id=${p.id}">${escapeHTML(p.name)}</a></h3>
             <div class="form-contents">
-              <p class="stars" aria-label="Rated ${rating} out of 5"><span>${stars}</span></p>
+              ${ratingHtml}
               <p class="price">${formatPrice(p.price)}</p>
               <button type="button" class="btn btn-primary" onclick="handleAddCardToCart(${p.id})">Add to cart</button>
             </div>
@@ -233,8 +235,10 @@ async function startProductPage(productId) {
     // Rating
     const ratingLine = document.querySelector('.rating-line');
     if (ratingLine) {
-      const avg = Number(p.avgRating) || 5;
-      ratingLine.innerHTML = `${avg.toFixed(1)} <span class="small-stars">★★★★★</span> <span class="reviews">(${p.ratingCount || 0} reviews)</span>`;
+      const rating = Number(p.avgRating) || 0;
+      ratingLine.innerHTML = rating > 0
+        ? `${rating.toFixed(1)} <span class="small-stars">${getStars(rating)}</span> <span class="reviews">(${p.ratingCount} reviews)</span>`
+        : '<span class="reviews">No reviews yet</span>';
     }
 
     // Spec list
@@ -257,7 +261,8 @@ async function startProductPage(productId) {
     await loadSimilarProducts(p.categoryId, p.id);
   } catch (err) {
     console.error('Failed to load product details:', err);
-    showToast('Failed to load product details');
+    document.querySelector('main .container').innerHTML =
+      '<p class="empty-state">Product not found. <a href="shop.html">Browse products</a></p>';
   }
 }
 
@@ -274,11 +279,10 @@ async function loadProductReviews(productId) {
     } else {
       reviewsContainer.innerHTML = reviews
         .map((r) => {
-          const ratingStars = '★'.repeat(r.rating || 5) + '☆'.repeat(5 - (r.rating || 5));
           return `
             <div class="panel" style="margin-bottom:16px; padding:20px 24px;">
               <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                <span style="color:var(--star); font-size:24px;">${ratingStars}</span>
+                <span style="color:var(--star); font-size:24px;">${getStars(r.rating)}</span>
                 <small style="color:#777;">Customer #${r.userId}</small>
               </div>
               <p style="font-size:20px; font-weight:300;">${escapeHTML(r.review)}</p>
@@ -349,7 +353,10 @@ async function loadSimilarProducts(categoryId, currentId) {
   try {
     const res = await api.products.getAll();
     const products = res.products || res || [];
-    const similar = products.filter((p) => p.id !== currentId).slice(0, 4);
+    const others = products.filter((p) => p.id !== currentId);
+    const sameCategory = others.filter((p) => p.categoryId === categoryId);
+    const otherCategories = others.filter((p) => p.categoryId !== categoryId);
+    const similar = [...sameCategory, ...otherCategories].slice(0, 4);
 
     if (similar.length > 0) {
       container.innerHTML = similar

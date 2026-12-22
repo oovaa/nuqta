@@ -30,7 +30,7 @@
   <main>
     <div class="container">
       <div id="track-login-needed" hidden>
-        <p class="empty-state">Please <a href="login.html?next=track.html">log in</a> to track your orders.</p>
+        <p class="empty-state">Please <a id="track-login-link" href="login.html?next=track.html">log in</a> to track your orders.</p>
       </div>
 
       <div id="track-content">
@@ -56,7 +56,6 @@
   <script src="js/cart.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      showHeader();
       startTrackPage();
     });
   </script>

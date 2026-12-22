@@ -34,9 +34,9 @@ async function startAdminPage() {
 
 async function loadOverviewMetrics() {
   try {
-    const [pRes, oRes, uRes, tRes, sRes, rRes, cRes] = await Promise.all([
+    const [pRes, orders, uRes, tRes, sRes, rRes, cRes] = await Promise.all([
       api.products.getAll().catch(() => ({ products: [] })),
-      api.orders.getAll().catch(() => ({ orders: [] })),
+      getPlacedOrders().catch(() => []),
       api.users.getAll().catch(() => ({ users: [] })),
       api.soldLaptops.getAll().catch(() => ({ soldLaptops: [] })),
       api.shipping.getAll().catch(() => ({ shippings: [] })),
@@ -45,7 +45,6 @@ async function loadOverviewMetrics() {
     ]);
 
     const prods = pRes.products || pRes || [];
-    const orders = oRes.orders || oRes || [];
     const users = uRes.users || uRes || [];
     const tradeIns = tRes.soldLaptops || tRes || [];
     const shippings = sRes.shippings || sRes || [];
@@ -65,9 +64,9 @@ async function loadOverviewMetrics() {
     // 2. Orders
     const ordEl = document.getElementById('card-orders');
     if (ordEl) ordEl.textContent = orders.length;
-    const activeOrders = orders.filter((o) => o.status === 'active' || o.status === 'checked_out').length;
+    const openOrders = orders.filter((o) => o.status === 'checked_out').length;
     const ordBadge = document.getElementById('card-orders-badge');
-    if (ordBadge) ordBadge.textContent = `${activeOrders} Active`;
+    if (ordBadge) ordBadge.textContent = `${openOrders} Open`;
 
     // 3. Trade-ins
     const tinEl = document.getElementById('card-tradeins');
@@ -112,8 +111,9 @@ async function loadRecentOrders() {
   const container = document.getElementById('recent-orders-table');
   if (!container) return;
   try {
-    const res = await api.orders.getAll();
-    const orders = (res.orders || res || []).slice(0, 5);
+    const allOrders = await getPlacedOrders();
+    allOrders.sort((a, b) => b.id - a.id); // newest first
+    const orders = allOrders.slice(0, 5);
     if (orders.length === 0) {
       container.innerHTML = '<p class="empty-state">No orders placed yet.</p>';
       return;
@@ -124,7 +124,7 @@ async function loadRecentOrders() {
         <td><a href="${trackPrefix}track.html?order=${o.id}" target="_blank"><strong>#${o.id}</strong></a></td>
         <td>User #${o.userId}</td>
         <td><strong>${formatPrice(o.totalPrice)}</strong></td>
-        <td><span class="badge" style="font-size:16px;">${escapeHTML(o.status)}</span></td>
+        <td><span class="badge" style="font-size:16px;">${escapeHTML(o.status.replace('_', ' '))}</span></td>
       </tr>
     `).join('');
     container.innerHTML = `
@@ -145,7 +145,9 @@ async function loadRecentTradeIns() {
   if (!container) return;
   try {
     const res = await api.soldLaptops.getAll();
-    const tradeIns = (res.soldLaptops || res || []).slice(0, 5);
+    const allTradeIns = res.soldLaptops || res || [];
+    allTradeIns.sort((a, b) => b.id - a.id); // newest first
+    const tradeIns = allTradeIns.slice(0, 5);
     if (tradeIns.length === 0) {
       container.innerHTML = '<p class="empty-state">No trade-in submissions yet.</p>';
       return;
@@ -174,7 +176,9 @@ async function loadRecentTradeIns() {
 
 async function startProductsPage() {
   if (!(await checkAdminAccess())) return;
-  await Promise.all([showCategoryTable(), showProductTable()]);
+  // The products table needs the category names, so load them first
+  await showCategoryTable();
+  await showProductTable();
 }
 
 function handleFilterProducts(query) {
@@ -283,7 +287,7 @@ async function showCategoryTable() {
         <tr>
           <td><strong>${escapeHTML(c.name)}</strong></td>
           <td class="text-actions">
-            <button type="button" onclick="editCategory(${c.id}, '${escapeHTML(c.name)}')">Rename</button>
+            <button type="button" onclick="editCategory(${c.id})">Rename</button>
             <span style="color:#bbb; margin:0 4px;">·</span>
             <button type="button" class="danger-btn" onclick="deleteCategory(${c.id})">Delete</button>
           </td>
@@ -391,10 +395,13 @@ async function deleteProduct(productId) {
   }
 }
 
-function editCategory(catId, name) {
+function editCategory(catId) {
+  const category = cachedCategories.find((c) => c.id === catId);
+  if (!category) return;
+
   document.getElementById('category-id').value = catId;
   const input = document.getElementById('new-category');
-  input.value = name;
+  input.value = category.name;
   document.getElementById('category-submit-btn').textContent = 'Update';
   input.focus();
 }
@@ -413,9 +420,7 @@ async function handleSaveCategory(event) {
       await api.categories.create(name);
       showToast('Category added');
     }
-    document.getElementById('category-id').value = '';
-    document.getElementById('new-category').value = '';
-    document.getElementById('category-submit-btn').textContent = 'Add';
+    resetCategoryForm();
     await showCategoryTable();
   } catch (err) {
     showToast(err.message || 'Failed to save category');
@@ -469,15 +474,14 @@ async function loadOrdersTable() {
   if (!container) return;
 
   try {
-    const res = await api.orders.getAll();
-    const orders = res.orders || res || [];
+    const orders = await getPlacedOrders();
 
     if (orders.length === 0) {
       container.innerHTML = '<p class="empty-state">No orders found.</p>';
       return;
     }
 
-    const statuses = ['active', 'checked_out', 'abandoned', 'completed'];
+    const statuses = ['checked_out', 'abandoned', 'completed'];
 
     let rows = '';
     for (const order of orders) {
@@ -668,7 +672,7 @@ async function loadUsersTable() {
           <td><strong>${escapeHTML(u.name)}</strong></td>
           <td>${escapeHTML(u.email)}</td>
           <td>
-            <select class="status-select" style="width:110px" onchange="handleAdminChangeUserRole(${u.id}, this.value)">
+            <select class="status-select" onchange="handleAdminChangeUserRole(${u.id}, this.value)">
               <option value="user" ${u.role === 'user' ? 'selected' : ''}>User</option>
               <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
             </select>
@@ -677,7 +681,7 @@ async function loadUsersTable() {
           <td class="text-actions">
             <button type="button" onclick="openEditUserForm(${u.id})">Edit</button>
             <span style="color:#bbb; margin:0 4px;">·</span>
-            <button type="button" onclick="openResetPasswordForm('${escapeHTML(u.email)}')">Reset PW</button>
+            <button type="button" onclick="openResetPasswordForm(${u.id})">Reset PW</button>
             <span style="color:#bbb; margin:0 4px;">·</span>
             <button type="button" class="danger-btn" onclick="handleAdminDeleteUser(${u.id})">Delete</button>
           </td>
@@ -760,9 +764,12 @@ async function handleAdminDeleteUser(userId) {
   }
 }
 
-function openResetPasswordForm(email) {
-  document.getElementById('reset-email').value = email;
-  document.getElementById('reset-user-email-title').textContent = `Reset Password for: ${email}`;
+function openResetPasswordForm(userId) {
+  const u = cachedUsers.find((x) => x.id === userId);
+  if (!u) return;
+
+  document.getElementById('reset-email').value = u.email;
+  document.getElementById('reset-user-email-title').textContent = `Reset Password for: ${u.email}`;
   const form = document.getElementById('reset-password-form');
   form.style.display = 'block';
   form.scrollIntoView({ behavior: 'smooth' });
@@ -1051,13 +1058,12 @@ async function loadReviewsTable() {
 
     let rows = '';
     for (const r of cachedReviews) {
-      const stars = '★'.repeat(r.rating || 5) + '☆'.repeat(5 - (r.rating || 5));
       rows += `
         <tr>
           <td>#${r.id}</td>
           <td>Product #${r.productId}</td>
           <td>User #${r.userId}</td>
-          <td><span style="color:var(--star)">${stars}</span> (${r.rating || 5}/5)</td>
+          <td><span style="color:var(--star)">${getStars(r.rating)}</span> (${r.rating || 0}/5)</td>
           <td style="max-width:300px;">${escapeHTML(r.review)}</td>
           <td class="text-actions">
             <button type="button" class="danger-btn" onclick="handleAdminDeleteReview(${r.id})">Delete</button>

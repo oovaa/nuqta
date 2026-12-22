@@ -41,11 +41,26 @@
               <label class="method-option"><input type="radio" name="method" value="bank_transfer" onchange="showPaymentMethod()"> Bank transfer</label>
             </fieldset>
 
-            <div id="payment-gateway" class="method-note card-note">
-              <p class="demo-note">Card details are handled securely. Instant confirmation upon placing order.</p>
+            <div class="method-note card-note">
+              <p class="demo-note">This is a demo store, so do not enter a real card. You can use 4111 1111 1111 1111.</p>
+              <div class="form-field">
+                <label for="card-number">Card number</label>
+                <input id="card-number" type="text" inputmode="numeric" maxlength="19" placeholder="4111 1111 1111 1111">
+                <span class="field-error" id="card-number-error"></span>
+              </div>
+              <div class="form-field inline-field">
+                <label for="card-expiry">Expiry date</label>
+                <input id="card-expiry" type="text" maxlength="5" placeholder="MM/YY">
+                <span class="field-error" id="card-expiry-error"></span>
+              </div>
+              <div class="form-field inline-field">
+                <label for="card-cvv">CVV</label>
+                <input id="card-cvv" type="text" inputmode="numeric" maxlength="3" placeholder="123">
+                <span class="field-error" id="card-cvv-error"></span>
+              </div>
             </div>
-            <p class="demo-note method-note bank-note" style="display:none">Transfer the total to NUQTA Bank Account. Order status will be confirmed once received.</p>
-            <p class="demo-note method-note cod-note" style="display:none">Pay in cash when our courier delivers the package to your address.</p>
+            <p class="demo-note method-note bank-note">Transfer the total to NUQTA Bank Account. Order status will be confirmed once received.</p>
+            <p class="demo-note method-note cod-note">Pay in cash when our courier delivers the package to your address.</p>
           </form>
 
           <aside class="panel summary" aria-label="Order summary">
@@ -56,10 +71,7 @@
             <div class="summary-row"><span>Shipping</span><span id="payment-shipping">49 USD</span></div>
             <div class="summary-row total"><span>Total</span><span id="payment-total">...</span></div>
             <p class="note" style="margin-bottom:20px">Review your items before paying.</p>
-            <button type="submit" form="payment-form" class="btn btn-primary btn-large" id="pay-success">
-              <span class="pay-label-pay">Pay with Card</span>
-              <span class="pay-label-cash" style="display:none">Place order</span>
-            </button>
+            <button type="submit" form="payment-form" class="btn btn-primary btn-large" id="pay-success">Pay with Card</button>
           </aside>
         </div>
       </div>
@@ -69,8 +81,8 @@
       </div>
 
       <section class="panel result-box" id="payment-success" hidden>
-        <h1 id="success-title">Payment successful!</h1>
-        <p id="success-order">Order #... · Status: Paid</p>
+        <h1 id="success-title">Order placed!</h1>
+        <p id="success-order">Order #...</p>
         <p class="result-note">Thank you! Your order has been placed. You can follow delivery on the tracking page.</p>
         <a class="btn btn-primary btn-large" id="track-link" href="track.html">Track order</a>
       </section>
@@ -91,7 +103,6 @@
   <script src="js/cart.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      showHeader();
       startPaymentPage();
     });
   </script>

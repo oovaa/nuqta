@@ -39,7 +39,7 @@ async function handleLogin(event) {
       window.location.href = nextUrl || (user.role === 'admin' ? 'admin/index.html' : 'account.html');
     }, 600);
   } catch (err) {
-    message.textContent = err.message || 'Incorrect email or password.';
+    message.textContent = err.status === 401 ? 'Incorrect email or password.' : err.message;
     message.className = 'form-message error';
   }
 }
@@ -155,8 +155,7 @@ async function loadCustomerOrders(userId) {
   if (!box) return;
 
   try {
-    const res = await api.orders.getAll();
-    const allOrders = res.orders || res || [];
+    const allOrders = await getPlacedOrders();
     const myOrders = allOrders.filter((o) => o.userId === userId);
 
     if (myOrders.length === 0) {
@@ -167,22 +166,26 @@ async function loadCustomerOrders(userId) {
     let rows = '';
     for (const order of myOrders) {
       const itemsCount = (order.productsIds || []).length;
-      const isReceived = order.status === 'completed';
+      const statusText = order.status.replace('_', ' ');
+
+      let action = '';
+      if (order.status === 'checked_out') {
+        action = `<button type="button" class="btn btn-outline btn-small" onclick="handleCustomerOrderReceived(${order.id})">Received</button>`;
+      }
+      if (order.status === 'completed') {
+        action = '<span style="color:#16a34a">✓ Done</span>';
+      }
 
       rows += `
         <tr>
           <td>#${order.id}</td>
-          <td>${order.created_at ? String(order.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)}</td>
+          <td>${String(order.created_at || '—').slice(0, 10)}</td>
           <td>${itemsCount} item(s)</td>
           <td>${formatPrice(order.totalPrice)}</td>
-          <td><span class="status status-${escapeHTML(order.status)}">${escapeHTML(order.status)}</span></td>
+          <td><span class="status status-${escapeHTML(order.status)}">${escapeHTML(statusText)}</span></td>
           <td>
             <a href="track.html?order=${order.id}" style="color:var(--blue); margin-right:12px;">Track</a>
-            ${
-              !isReceived
-                ? `<button type="button" class="btn btn-outline btn-small" onclick="handleCustomerOrderReceived(${order.id})">Received</button>`
-                : '<span style="color:#16a34a">✓ Done</span>'
-            }
+            ${action}
           </td>
         </tr>
       `;
@@ -273,7 +276,7 @@ async function handleChangePassword(event) {
     msgEl.className = 'form-message success';
     document.getElementById('change-password-form').reset();
   } catch (err) {
-    msgEl.textContent = err.message || 'Failed to change password. Old password may be incorrect.';
+    msgEl.textContent = err.status === 401 ? 'The current password is incorrect.' : err.message;
     msgEl.className = 'form-message error';
   }
 }
