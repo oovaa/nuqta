@@ -6,7 +6,7 @@ function copyAssetsPlugin() {
   return {
     name: 'copy-vanilla-assets',
     closeBundle() {
-      const dirs = ['js', 'images', 'products'];
+      const dirs = ['js', 'images'];
       for (const dir of dirs) {
         const src = resolve(__dirname, dir);
         const dest = resolve(__dirname, 'dist', dir);

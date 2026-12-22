@@ -47,8 +47,7 @@ frontend/
 │   ├── shop.js              # Catalog browsing, filtering, details, and review submission
 │   ├── cart.js              # Cart CRUD, multi-step checkout, and tracking logic
 │   ├── account.js           # Authentication, profile, trade-in history, and password updates
-│   ├── admin.js             # Administration business logic for all 10 admin views
-│   └── data.js              # Offline fallback demo data
+│   └── admin.js             # Administration business logic for all 10 admin views
 ├── css/
 │   └── style.css            # Unified responsive stylesheet
 ├── images/                  # Store images, logos, and product graphics
