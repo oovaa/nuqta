@@ -20,4 +20,4 @@ services:
       JWT_SECRET: 'secret'
 
 volumes:
-  - pgdata:
+  - pgdata:/var/lib/postgresql/data 
