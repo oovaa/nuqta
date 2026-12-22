@@ -71,45 +71,47 @@
   <script src="js/common.js"></script>
   <script>
     async function loadHomePage() {
+      // Start independent fetches together so their round-trips overlap.
+      const categoriesP = api.categories.getAll().catch(e => {
+        console.error('Home categories error:', e);
+        return null;
+      });
+      const productsP = api.products.getAll().catch(e => {
+        console.error('Home products error:', e);
+        return null;
+      });
+
       await showHeader();
 
       // 1. Categories
-      try {
-        const catRes = await api.categories.getAll();
-        const cats = catRes.categories || catRes || [];
-        const catContainer = document.getElementById('home-categories');
-        if (catContainer && cats.length) {
-          catContainer.innerHTML = cats.map(c => `
-            <a class="chip" href="shop.html?category=${encodeURIComponent(c.name)}">${escapeHTML(c.name)}</a>
-          `).join('');
-        }
-      } catch (e) {
-        console.error('Home categories error:', e);
+      const catRes = await categoriesP;
+      const cats = (catRes && catRes.categories) || catRes || [];
+      const catContainer = document.getElementById('home-categories');
+      if (catContainer && cats.length) {
+        catContainer.innerHTML = cats.map(c => `
+          <a class="chip" href="shop.html?category=${encodeURIComponent(c.name)}">${escapeHTML(c.name)}</a>
+        `).join('');
       }
 
       // 2. Featured products
-      try {
-        const prodRes = await api.products.getAll();
-        const prods = prodRes.products || prodRes || [];
-        const featContainer = document.getElementById('home-featured-grid');
-        if (featContainer && prods.length) {
-          const featured = prods.slice(0, 3);
-          featContainer.innerHTML = featured.map(p => {
-            const img = api.mediaUrl(p.imageUrl || p.thumbnailImageUrl);
-            return `
-              <article class="product-card">
-                <a class="card-cover" href="product.html?id=${p.id}"><img src="${escapeHTML(img)}" alt="${escapeHTML(p.name)}"></a>
-                <h3 class="card-title"><a href="product.html?id=${p.id}">${escapeHTML(p.name)}</a></h3>
-                <div class="form-contents">
-                  <p class="price">${formatPrice(p.price)}</p>
-                  <button type="button" class="btn btn-primary" onclick="addHomeCardToCart(${p.id})">Add to cart</button>
-                </div>
-              </article>
-            `;
-          }).join('');
-        }
-      } catch (e) {
-        console.error('Home products error:', e);
+      const prodRes = await productsP;
+      const prods = (prodRes && prodRes.products) || prodRes || [];
+      const featContainer = document.getElementById('home-featured-grid');
+      if (featContainer && prods.length) {
+        const featured = prods.slice(0, 3);
+        featContainer.innerHTML = featured.map(p => {
+          const img = api.mediaUrl(p.imageUrl || p.thumbnailImageUrl);
+          return `
+            <article class="product-card">
+              <a class="card-cover" href="product.html?id=${p.id}"><img src="${escapeHTML(img)}" alt="${escapeHTML(p.name)}"></a>
+              <h3 class="card-title"><a href="product.html?id=${p.id}">${escapeHTML(p.name)}</a></h3>
+              <div class="form-contents">
+                <p class="price">${formatPrice(p.price)}</p>
+                <button type="button" class="btn btn-primary" onclick="addHomeCardToCart(${p.id})">Add to cart</button>
+              </div>
+            </article>
+          `;
+        }).join('');
       }
     }
 

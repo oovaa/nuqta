@@ -21,7 +21,7 @@ function copyAssetsPlugin() {
 export default defineConfig(({ mode }) => {
   // api.js is copied verbatim into dist, so inject the env value via its existing window hooks.
   const apiBase = (
-    loadEnv(mode, __dirname, 'VITE_').VITE_API_BASE_URL || 'http://localhost:4000/api/v1'
+    loadEnv(mode, __dirname, 'VITE_').VITE_API_BASE_URL || '/api/v1'
   ).replace(/\/$/, '');
 
   return {
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: {
         '/api': {
-          target: 'http://localhost:3000',
+          target: 'http://20.74.130.179:4000',
           changeOrigin: true,
         },
       },
