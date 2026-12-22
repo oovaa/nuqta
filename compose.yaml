@@ -1,20 +1,20 @@
 services:
-db: 
-  image: postgres:19
-  environment:
-    - TIMEZONE=America/Argentina/Buenos_Aires
-    - POSTGRES_DB=nuqta
-    - POSTGRES_USER=admin
-    - POSTGRES_PASSWORD=123
-  ports:
-    - "5433:5432"
-  volumes:
-    - pgdata:/var/lib/post
+  db: 
+    image: postgres:19
+    environment:
+      - TIMEZONE=America/Argentina/Buenos_Aires
+      - POSTGRES_DB=nuqta
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=123
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/post
 
-server:
-  build: ./backend
-  ports:
-    - "4000:4000"
-  environment:
-    DATABASE_URL: postgresql://admin:123@db/nuqta
-    JWT_SECRET: "secret"
+  server:
+    build: ./backend
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://admin:123@db/nuqta
+      JWT_SECRET: "secret"
