@@ -14,6 +14,18 @@ function getUrlParam(name) {
   return params.get(name);
 }
 
+// Returns the address only if it stays on this site, so a crafted ?next= cannot run a script
+// or send the user to another website.
+function getSafeNextUrl(next) {
+  if (!next) return null;
+  try {
+    const url = new URL(next, window.location.href);
+    return url.origin === window.location.origin ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function showToast(text) {
   const toast = document.getElementById('toast');
   if (!toast) return;

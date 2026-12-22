@@ -23,6 +23,47 @@ const MEDIA_BASE = (function () {
   return 'http://localhost:3000/api/v1/media';
 })();
 
+// The access token lasts 15 minutes and the refresh token 7 days. Both cookies are httpOnly,
+// so this flag is how the page knows a refresh is worth trying (guests never send one).
+const SESSION_FLAG = 'nuqta_has_session';
+
+function setSessionFlag(on) {
+  try {
+    if (on) localStorage.setItem(SESSION_FLAG, '1');
+    else localStorage.removeItem(SESSION_FLAG);
+  } catch {
+    // storage is blocked: the user just logs in again when the access token expires
+  }
+}
+
+function hasSessionFlag() {
+  try {
+    return localStorage.getItem(SESSION_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+
+let refreshInFlight = null;
+
+// Requests that fail together share one refresh call.
+function refreshSession() {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${API_BASE}/auth/refresh`, { credentials: 'include' })
+      .then((res) => {
+        if (res.status === 401) setSessionFlag(false);
+        return res.ok;
+      })
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
   const config = {
@@ -44,7 +85,10 @@ async function request(endpoint, options = {}) {
   }
 
   try {
-    const res = await fetch(url, config);
+    let res = await fetch(url, config);
+    if (res.status === 401 && !NO_REFRESH.includes(endpoint) && hasSessionFlag() && (await refreshSession())) {
+      res = await fetch(url, config);
+    }
     const contentType = res.headers.get('content-type') || '';
     let data = null;
     if (contentType.includes('application/json')) {
@@ -65,6 +109,8 @@ async function request(endpoint, options = {}) {
       err.data = data;
       throw err;
     }
+    if (endpoint === '/auth/logout') setSessionFlag(false);
+    else if (endpoint.startsWith('/auth/')) setSessionFlag(true);
     return data;
   } catch (err) {
     console.error(`API Error [${config.method} ${endpoint}]:`, err);

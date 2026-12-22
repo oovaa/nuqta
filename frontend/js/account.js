@@ -34,15 +34,9 @@ async function handleLogin(event) {
     message.textContent = 'Login successful! Redirecting...';
     message.className = 'form-message success';
 
-    const nextUrl = getUrlParam('next');
+    const nextUrl = getSafeNextUrl(getUrlParam('next'));
     setTimeout(() => {
-      if (user.role === 'admin' && (!nextUrl || nextUrl.includes('admin'))) {
-        window.location.href = nextUrl || 'admin/index.html';
-      } else if (nextUrl) {
-        window.location.href = nextUrl;
-      } else {
-        window.location.href = 'account.html';
-      }
+      window.location.href = nextUrl || (user.role === 'admin' ? 'admin/index.html' : 'account.html');
     }, 600);
   } catch (err) {
     message.textContent = err.message || 'Incorrect email or password.';

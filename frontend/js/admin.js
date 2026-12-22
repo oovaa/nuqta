@@ -258,7 +258,8 @@ function resetCategoryForm() {
 async function showCategoryTable() {
   const container = document.getElementById('category-table');
   const select = document.getElementById('product-category');
-  if (!container) return;
+  // products.html only has the select, categories.html only has the table.
+  if (!container && !select) return;
 
   try {
     const res = await api.categories.getAll();
@@ -269,6 +270,7 @@ async function showCategoryTable() {
         '<option value="">Choose a category</option>' +
         cachedCategories.map((c) => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('');
     }
+    if (!container) return;
 
     if (cachedCategories.length === 0) {
       container.innerHTML = '<p class="empty-state">No categories added yet.</p>';
@@ -295,7 +297,8 @@ async function showCategoryTable() {
       </table>
     `;
   } catch (err) {
-    container.innerHTML = '<p class="empty-state">Failed to load categories.</p>';
+    if (container) container.innerHTML = '<p class="empty-state">Failed to load categories.</p>';
+    else showToast('Failed to load categories');
   }
 }
 
@@ -372,7 +375,6 @@ async function handleSaveProduct(event) {
 
     resetProductForm();
     await showProductTable();
-    await showStats();
   } catch (err) {
     showToast(err.message || 'Failed to save product');
   }
@@ -384,7 +386,6 @@ async function deleteProduct(productId) {
     await api.products.delete(productId);
     showToast('Product deleted');
     await showProductTable();
-    await showStats();
   } catch (err) {
     showToast(err.message || 'Failed to delete product');
   }
