@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nest
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq } from 'drizzle-orm';
 import { relations, payments, cashPayments, bankPayments, cardPayments, carts, shippings } from '../schema.js';
-import type { CreatePaymentDtoType } from './payment.dto.js';
+import type { CreatePaymentDtoType, UpdatePaymentDtoType } from './payment.dto.js';
 
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 type Db = NodePgDatabase<typeof relations>;
@@ -73,5 +73,16 @@ export class PaymentService {
     this.logger.log(`findOne payment: id=${id}`);
     const p = await this.owned(id, actor);
     return { ...p, method: await this.detectMethod(id) };
+  }
+
+  async update(id: number, data: UpdatePaymentDtoType, actor: Actor): Promise<void> {
+    this.logger.log(`update payment: id=${id}`);
+    if (actor.role !== 'admin') throw new ForbiddenException();
+    const patch: any = {};
+    if (data.status !== undefined) patch.status = data.status;
+    if (Object.keys(patch).length === 0) return;
+    const res = await this.db.update(payments).set(patch).where(eq(payments.id, id)).returning();
+    if (!res[0]) throw new NotFoundException();
+    this.logger.log('update payment: done');
   }
 }

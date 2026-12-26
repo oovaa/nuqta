@@ -625,8 +625,14 @@ async function loadPaymentsTable() {
       return;
     }
 
+    const statuses = ['pending', 'approved', 'rejected', 'completed'];
+
     let rows = '';
     for (const p of payments) {
+      const options = statuses
+        .map((s) => `<option value="${s}" ${s === p.status ? 'selected' : ''}>${s}</option>`)
+        .join('');
+
       rows += `
         <tr>
           <td>#${p.id}</td>
@@ -634,7 +640,11 @@ async function loadPaymentsTable() {
           <td>User #${p.userId}</td>
           <td><strong>${formatPrice(p.amount)}</strong></td>
           <td><span class="badge" style="font-size:18px; padding:2px 10px;">${escapeHTML(p.method || 'cash')}</span></td>
-          <td>${escapeHTML(p.status || 'pending')}</td>
+          <td>
+            <select class="status-select" onchange="handleAdminChangePaymentStatus(${p.id}, this.value)">
+              ${options}
+            </select>
+          </td>
         </tr>
       `;
     }
@@ -649,6 +659,15 @@ async function loadPaymentsTable() {
     `;
   } catch (err) {
     container.innerHTML = '<p class="empty-state">Failed to load payments.</p>';
+  }
+}
+
+async function handleAdminChangePaymentStatus(paymentId, status) {
+  try {
+    await api.payment.update(paymentId, { status });
+    showToast(`Payment #${paymentId} status updated to ${status}`);
+  } catch (err) {
+    showToast(err.message || 'Payment status update failed');
   }
 }
 

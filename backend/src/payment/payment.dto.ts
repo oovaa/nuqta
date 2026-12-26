@@ -12,4 +12,11 @@ export const CreatePaymentDto = z.object({
   expiry: z.string().optional(),
 }).strict();
 
+export const UpdatePaymentDto = z
+  .object({
+    status: z.enum(['pending', 'approved', 'rejected', 'completed']).optional(),
+  })
+  .strict();
+
 export type CreatePaymentDtoType = z.infer<typeof CreatePaymentDto>;
+export type UpdatePaymentDtoType = z.infer<typeof UpdatePaymentDto>;

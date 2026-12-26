@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards, BadRequestException, Logger } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards, BadRequestException, Logger } from '@nestjs/common';
 import { AuthGuard, type AuthedRequest } from '../common/auth.guard.js';
 import { PaymentService } from './payment.service.js';
-import { CreatePaymentDto } from './payment.dto.js';
-import type { CreatePaymentDtoType } from './payment.dto.js';
+import { CreatePaymentDto, UpdatePaymentDto } from './payment.dto.js';
+import type { CreatePaymentDtoType, UpdatePaymentDtoType } from './payment.dto.js';
 import { z } from 'zod';
 
 @Controller('payment')
@@ -15,6 +15,17 @@ export class PaymentController {
   async create(@Req() req: AuthedRequest, @Body({ schema: CreatePaymentDto }) body: CreatePaymentDtoType): Promise<{ status: string }> {
     this.logger.log('POST /payment');
     await this.svc.create(body, req.user);
+    return { status: 'ok' };
+  }
+
+  @Patch(':id')
+  async update(
+    @Req() req: AuthedRequest,
+    @Param('id', { schema: z.coerce.number().int() }) id: number,
+    @Body({ schema: UpdatePaymentDto }) body: UpdatePaymentDtoType,
+  ): Promise<{ status: string }> {
+    this.logger.log(`PATCH /payment/${id}`);
+    await this.svc.update(id, body, req.user);
     return { status: 'ok' };
   }
 

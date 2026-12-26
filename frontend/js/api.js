@@ -229,6 +229,7 @@ const api = {
       }),
     getAll: () => request('/payment'),
     getById: (id) => request(`/payment/${id}`),
+    update: (id, data) => request(`/payment/${id}`, { method: 'PATCH', body: data }),
   },
 
   // ================= 8. Laptop Parts (Pricing) =================
